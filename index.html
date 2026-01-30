@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rauchfrei-Rechner von M0GLI <3</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #eef2f3; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 450px; width: 90%; }
+        h2 { color: #2c3e50; text-align: center; margin-bottom: 20px; }
+        
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #555; font-weight: 600; font-size: 0.9rem; }
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        
+        button { width: 100%; background-color: #27ae60; color: white; padding: 15px; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; margin-top: 10px; cursor: pointer; }
+        button:hover { background-color: #219150; }
+
+        .result-box { margin-top: 25px; padding: 20px; background-color: #f1f8e9; border-radius: 10px; border: 1px solid #c8e6c9; text-align: center; display: none; }
+        .big-money { font-size: 2.5rem; color: #2e7d32; font-weight: 800; display: block; margin: 10px 0; }
+        .stats { font-size: 0.9rem; color: #555; text-align: left; margin-top: 15px; padding-top: 10px; border-top: 1px solid #dcebdc; }
+        .stats div { margin-bottom: 5px; display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>🧬 Rauchfrei-Prüfer</h2>
+    
+    <div class="input-group">
+        <label>Seit wann rauchfrei? (Datum)</label>
+        <input type="date" id="quitDate">
+    </div>
+
+    <div class="input-group">
+        <label>Preis pro Schachtel (€):</label>
+        <input type="number" id="pricePack" placeholder="z.B. 7.00" step="0.01">
+    </div>
+
+    <div class="input-group">
+        <label>Inhalt der Schachtel (Stück):</label>
+        <input type="number" id="packSize" placeholder="z.B. 20" value="20">
+    </div>
+
+    <div class="input-group">
+        <label>Früher gerauchte Zigaretten pro Tag:</label>
+        <input type="number" id="cigsPerDay" placeholder="z.B. 1">
+    </div>
+
+    <button onclick="calculateAndSave()">Jetzt berechnen</button>
+
+    <div class="result-box" id="resultBox">
+        Gesamtersparnis:
+        <span class="big-money" id="moneySaved">0,00 €</span>
+        
+        <div class="stats">
+            <div><span>Einzelpreis Zigarette:</span> <strong id="debugPrice">0,00 €</strong></div>
+            <div><span>Vergangene Zeit:</span> <strong id="debugDays">0,0 Tage</strong></div>
+            <div><span>Nicht geraucht:</span> <strong id="cigsNotSmoked">0</strong> Stk.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        if(localStorage.getItem('quitDate_v2')) {
+            document.getElementById('quitDate').value = localStorage.getItem('quitDate_v2');
+            document.getElementById('pricePack').value = localStorage.getItem('pricePack_v2');
+            document.getElementById('packSize').value = localStorage.getItem('packSize_v2');
+            document.getElementById('cigsPerDay').value = localStorage.getItem('cigsPerDay_v2');
+            calculateAndSave();
+        }
+    }
+
+    function calculateAndSave() {
+        const quitDateStr = document.getElementById('quitDate').value;
+        const pricePack = parseFloat(document.getElementById('pricePack').value);
+        const packSize = parseFloat(document.getElementById('packSize').value);
+        const cigsPerDay = parseFloat(document.getElementById('cigsPerDay').value);
+
+        if (!quitDateStr || !pricePack || !packSize || !cigsPerDay) {
+            alert("Bitte fülle alle Felder aus.");
+            return;
+        }
+
+        // Speichern
+        localStorage.setItem('quitDate_v2', quitDateStr);
+        localStorage.setItem('pricePack_v2', pricePack);
+        localStorage.setItem('packSize_v2', packSize);
+        localStorage.setItem('cigsPerDay_v2', cigsPerDay);
+
+        // --- BERECHNUNG ---
+
+        // 1. Datum korrekt parsen (verhindert Zeitzonen-Fehler)
+        // Wir erstellen das Datum manuell für 00:00 Uhr Ortszeit
+        const parts = quitDateStr.split('-'); 
+        const quitDate = new Date(parts[0], parts[1] - 1, parts[2]); 
+        const now = new Date();
+
+        // 2. Zeitdifferenz
+        const diffMs = now - quitDate;
+        // Tage als Kommazahl (wichtig für die "laufende" Berechnung)
+        const daysPassed = Math.max(0, diffMs / (1000 * 60 * 60 * 24));
+
+        // 3. Preis pro Zigarette (Mathematischer Check)
+        const pricePerCig = pricePack / packSize;
+
+        // 4. Gesamtrechnung
+        const totalCigsNotSmoked = daysPassed * cigsPerDay;
+        const totalMoneySaved = totalCigsNotSmoked * pricePerCig;
+
+        // --- AUSGABE ---
+
+        // Hauptsumme
+        document.getElementById('moneySaved').innerText = 
+            totalMoneySaved.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+
+        // Debug-Werte zur Kontrolle
+        document.getElementById('debugPrice').innerText = 
+            pricePerCig.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+            
+        document.getElementById('debugDays').innerText = 
+            daysPassed.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Tage";
+
+        document.getElementById('cigsNotSmoked').innerText = 
+            Math.floor(totalCigsNotSmoked).toLocaleString('de-DE');
+
+        document.getElementById('resultBox').style.display = 'block';
+    }
+    
+    // Auto-Update alle 10 Sekunden, damit man sieht, dass es lebt
+    setInterval(function(){
+        if(document.getElementById('resultBox').style.display === 'block') calculateAndSave();
+    }, 10000);
+</script>
+
+</body>
+</html>
